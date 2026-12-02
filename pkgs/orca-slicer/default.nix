@@ -2,6 +2,7 @@
   clangStdenv,
   lib,
   fetchFromGitHub,
+  fetchurl,
   cmake,
   pkg-config,
   wrapGAppsHook3,
@@ -46,6 +47,17 @@
 }:
 let
   versionInfo = lib.importJSON ./version.json;
+
+  # Upstream requires expat >= 2.10.0 (security floor); nixpkgs is behind.
+  expat' = expat.overrideAttrs (old: rec {
+    version = "2.10.0";
+    src = fetchurl {
+      url = "https://github.com/libexpat/libexpat/releases/download/R_${
+        builtins.replaceStrings [ "." ] [ "_" ] version
+      }/expat-${version}.tar.gz";
+      sha256 = "5466a341f9c692ef7a958a6881311be597f8e1ce345984cf78414f54793dea4c";
+    };
+  });
 
   wxGTK' =
     (wxwidgets_3_3.override {
@@ -127,7 +139,7 @@ clangStdenv.mkDerivation (finalAttrs: {
     dbus
     draco
     eigen_5
-    expat
+    expat'
     ffmpeg
     glew
     glfw
@@ -295,6 +307,9 @@ clangStdenv.mkDerivation (finalAttrs: {
     (lib.cmakeFeature "ORCA_BUNDLED_UV_EXECUTABLE" (lib.getExe uv))
     (lib.cmakeFeature "CMAKE_CXX_FLAGS" "-DGL_SILENCE_DEPRECATION")
     (lib.cmakeFeature "CMAKE_EXE_LINKER_FLAGS" "-Wl,--no-as-needed")
+    # Other inputs propagate nixpkgs' older expat; force the overridden one.
+    (lib.cmakeFeature "EXPAT_INCLUDE_DIR" "${lib.getDev expat'}/include")
+    (lib.cmakeFeature "EXPAT_LIBRARY" "${lib.getLib expat'}/lib/libexpat.so")
     (lib.cmakeFeature "LIBNOISE_INCLUDE_DIR" "${libnoise}/include")
     (lib.cmakeFeature "LIBNOISE_LIBRARY_RELEASE" "${libnoise}/lib/libnoise-static.a")
     "-Wno-dev"
